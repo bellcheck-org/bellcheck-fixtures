@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = [
+    "contracts/bell001_broken",
+    "contracts/bell001_fixed",
+    "contracts/bell002_broken",
+    "contracts/bell002_fixed",
+]
+
+# Settings recommended for Soroban contracts built with `stellar contract build`.
+[profile.release]
+overflow-checks = true
+lto = true
