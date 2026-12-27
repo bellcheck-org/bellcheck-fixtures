@@ -2,7 +2,7 @@
 
 The fixture contracts and the recorded testnet evidence for [Bellcheck](https://github.com/bellcheck-org/bellcheck).
 
-These small Soroban contracts prove each Bellcheck rule against real Protocol 30 behavior on Stellar testnet. This repository is a standalone copy of three things from `bellcheck`, so you can read the "runs on Stellar" proof without cloning the tool:
+Use these Soroban contracts to reproduce migration behavior and check scanner results. This repository maintains the following files.
 
 - `fixtures/`: broken and fixed contracts for BELL001 and BELL002, plus the CAP-85 external reference owner (soroban-sdk 30.0.0, separate Cargo workspace).
 - `scripts/deploy-fixtures.sh`: builds, deploys and invokes them on testnet.
@@ -35,6 +35,18 @@ cargo check --manifest-path fixtures/Cargo.toml     # type-check on the host
 
 The deploy script uses a throwaway testnet identity from the stellar CLI keystore and prints contract IDs, transaction hashes and the observed result of each call. Paste real output into `docs/EVIDENCE.md` with the date.
 
-## Source of truth
+## Contributing
 
-`bellcheck` is the source of truth. The files here are an identical copy of `fixtures/`, `scripts/deploy-fixtures.sh` and `docs/EVIDENCE.md` from that repository. `make demo` in `bellcheck` runs offline from one clone and does not need this repository.
+Submit contract, deployment and evidence changes here. Include a failing case, a working control and the command used to compare them. Record simulation failures separately from submitted transactions. Local checks need no funded identity. Leave deployment to a maintainer unless explicitly coordinated.
+
+The CLI keeps an offline snapshot. After merging changes, maintainers should refresh the matching files in the CLI, record the fixtures commit in the pull request and run `make demo`. Rule definitions live in [the CLI rule reference](https://github.com/bellcheck-org/bellcheck/blob/main/docs/RULES.md).
+
+## Check the contracts locally
+
+With Python 3.8+ and a built Bellcheck CLI, run the following from this repository.
+
+```sh
+python3 scripts/check-fixtures.py ../bellcheck/target/debug/bellcheck
+```
+
+Omit the binary path if Bellcheck is on PATH. The check scans source offline and compares both rule IDs and exit codes. Expect two BELL001 findings (write and read), one BELL002 warning and two clean controls. This checks scanner behavior only. Keep live testnet observations in [EVIDENCE.md](docs/EVIDENCE.md).
