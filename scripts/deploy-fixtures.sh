@@ -44,7 +44,8 @@ esac
 
 # Encode a W... muxed contract address from a C... contract address and a u64 id.
 # SEP-23: version byte 0xb0, payload = 32-byte contract id + 8-byte big-endian id,
-# then a 2-byte little-endian CRC16-XModem checksum, base32 lower-case, no padding.
+# then a 2-byte little-endian CRC16-XModem checksum, base32 upper-case, no padding.
+# Upper-case is required: stellar-cli reads a lower-case `w...` string as a key alias.
 # Checked against the SEP-23 test vector:
 #   CA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUWDA, id 0
 #   -> WA7QYNF7SOWQ3GLR2BGMZEHXAVIRZA4KVWLTJJFC7MGXUA74P7UJUAAAAAAAAAAAAAWWC
@@ -68,7 +69,7 @@ if len(raw) != 35 or raw[0] != 0x10:
     sys.exit("expected a C... contract address")
 body = bytes([0xB0]) + raw[1:33] + int(sys.argv[2]).to_bytes(8, "big")
 checksum = crc16_xmodem(body).to_bytes(2, "little")
-print(base64.b32encode(body + checksum).decode().rstrip("=").lower())
+print(base64.b32encode(body + checksum).decode().rstrip("=").upper())
 PY
 }
 

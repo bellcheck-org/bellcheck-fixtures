@@ -8,7 +8,7 @@ These small Soroban contracts prove each Bellcheck rule against real Protocol 30
 - `scripts/deploy-fixtures.sh`: builds, deploys and invokes them on testnet.
 - `docs/EVIDENCE.md`: real contract IDs, `W` addresses and transaction hashes.
 
-> **Status:** the four contracts are in place and type-check on the host. No testnet run is recorded yet, so `docs/EVIDENCE.md` is empty until the fixtures are deployed.
+> **Status:** the four contracts ran on Stellar testnet on 27 December 2026. `docs/EVIDENCE.md` holds the real contract IDs, `W` addresses, transaction hashes and observed results.
 
 ## The contracts
 
