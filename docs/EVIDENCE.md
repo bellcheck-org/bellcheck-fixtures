@@ -106,6 +106,26 @@ BELL005 has no on-chain fixture. Its proof is the documented build error `error:
   - Result: `"100"` (simulated read-only, no transaction)
   - Exit status: 0
 
+## BELL002C deployed-contract check
+
+Run on 27 December 2026 against the deployed BELL002 fixtures on Stellar testnet. Command: `bellcheck chain <contract-id>` with the default public testnet RPC endpoint. Read-only; no keys.
+
+### BELL002C bell002_broken
+
+- Contract ID: `CBTOJQRMDII3VKX6VLC7RMMP6R6VJIZCCIIZL2CT5TZJ76VWYAOJFKSA`
+- Wasm hash: `9034971ce5d5ab0f1c7911bad18b058e6eafb3cd179efd5098689d9dcbab0bff`
+- Spec: 2 functions read (`amount`, `deposit`).
+- Result: 1 warning, `BELL002C`: `deposit` takes `to` as a plain `Address`. Exit status 1 with `--fail-on warn`.
+
+### BELL002C bell002_fixed
+
+- Contract ID: `CCSOGFOIPKUEKF7LSLBKUYEH3TH25L4LSDTBOTFBFRLKIPF3PL2VDCZJ`
+- Wasm hash: `6b4e87e6dc1e416406eaec9e6da92daffbc04816cef8078370a41db54b2ef94d`
+- Spec: 2 functions read (`amount`, `deposit`).
+- Result: 0 findings. Exit status 0.
+
+Notes: BELL004 and BELL002C were added after the first evidence run on the same day. BELL004 has no on-chain fixture.
+
 ## Note for the deploy script
 
 In the first run, the script printed `W` addresses in lower case. stellar-cli read a lower-case `w...` string as a key alias and failed with `address alias 'w...' not found`, before any network call. The script now prints upper-case `W` addresses, and the entries above are from the run after that fix.
