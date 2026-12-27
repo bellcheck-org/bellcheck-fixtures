@@ -115,7 +115,7 @@ impl Vault {
 ### BELL003 muxed-id-assumes-account
 
 - **Severity:** warn. **Confidence:** low.
-- **Kind:** per-file rule over each function body. Test files and `#[cfg(test)]` impl blocks are skipped.
+- **Kind:** per-file rule over each function body. Test files, `#[cfg(test)]` functions and `#[cfg(test)]` impl blocks are skipped.
 - **What it flags:** a call to `.id()` on a value known to be a `MuxedAddress` (a parameter typed `MuxedAddress`, an alias of it, or a local bound from one, including through `clone()`).
 - **Why:** Protocol 30 "Bell" (CAP-84). Before v30 a muxed address with an id was always a muxed account (`M...`). In v30 it may also be a muxed contract (`W...`). A contract that reads `id()` must not assume the base address is an account. Use `address()` for the address that holds a balance or authorizes; keep `id()` for events and off-chain attribution.
 - **This is a review prompt, not a bug.** The message starts with "Review prompt". Reading `id()` for an event or for stored attribution data is correct and needs no change.
@@ -146,7 +146,7 @@ impl Vault {
 }
 ```
 
-- **Not flagged:** code that only calls `to.address()`; `.id()` used directly as a struct field value (the event pattern `to_muxed_id: to.id()`); `.id()` on values that are not typed `MuxedAddress`; `.id()` in test files, test impl blocks, or helper functions that receive an `Address` or `u64`. An `.id()` passed as an argument to a helper call, such as an event helper, is flagged as a review prompt.
+- **Not flagged:** code that only calls `to.address()`; `.id()` used directly as a struct field value (the event pattern `to_muxed_id: to.id()`); `.id()` on values that are not typed `MuxedAddress`; `.id()` in test files, `#[cfg(test)]` functions and impl blocks, or helper functions that receive an `Address` or `u64`. An `.id()` passed as an argument to a helper call, such as an event helper, is flagged as a review prompt. An `.id()` nested inside a call in a struct field is also flagged.
 - **Testnet proof:** none. BELL003 is a low-confidence review prompt on the SDK v30 migration note.
 - **Sources:**
   - Soroban Rust SDK v30 post: <https://stellar.org/blog/developers/soroban-rust-sdk-v30>
@@ -211,13 +211,13 @@ impl CustomAccountInterface for Account {
 
 - **Severity:** warn. **Confidence:** medium.
 - **Kind:** chain rule, run by `bellcheck chain <contract-id>` (Stellar RPC, read-only, no keys) or `bellcheck chain --wasm <FILE>` (local Wasm, no network).
-- **What it flags:** the same function and destination name rules as BELL002, applied to the function spec read from a deployed Wasm contract. A transfer-like function with a plain `Address` destination is flagged. Strong destination names are always checked; weaker names (`from`, `user`, `account`) only when the function has no strong destination name and no `MuxedAddress` input.
+- **What it flags:** the same function and destination name rules as BELL002, applied to the function spec read from a deployed contract or a local Wasm file. A transfer-like function with a plain `Address` destination is flagged. Strong destination names are always checked; weaker names (`from`, `user`, `account`) only when the function has no strong destination name and no `MuxedAddress` input.
 - **Why:** same as BELL002. The source code may not be public, or may differ from the deployed Wasm. The spec shows the real input names and types.
 - **Fix:** if the contract should accept muxed addresses, change the destination parameter to `MuxedAddress` in the source and redeploy. If not, no change is needed.
-- **Reads:** for a deployed contract, `getLedgerEntries` for the contract instance entry, then the contract code entry, then the `contractspecv0` custom section. For an external executable reference it resolves the owner contract's persistent tag entry to the Wasm hash first. Report notes show the executable kind, the Wasm hash and the number of functions read.
+- **Reads:** for a deployed contract, `getLedgerEntries` for the contract instance entry, then the contract code entry, then the `contractspecv0` custom section. For an external executable reference it resolves the owner contract's persistent tag entry to the Wasm hash first. Report notes show the executable kind and the number of functions read, plus the Wasm hash for a remote check.
 - **Source line:** pass `--source <PATH>` with the crate or workspace source. Each finding whose function and parameter name match local source gets a file and line. Without `--source`, the finding has no file location.
-- **Not flagged:** a `MuxedAddress` destination; functions that are not transfer-like; helpers called by the contract. A Stellar Asset Contract has no Wasm spec, so the command stops with an error message.
-- **Testnet proof:** `docs/EVIDENCE.md`, section "BELL002C deployed-contract check", on `bell002_broken` (1 warning) and `bell002_fixed` (0 findings).
+- **Not flagged:** a `MuxedAddress` destination; functions that are not transfer-like; helpers called by the contract. A Stellar Asset Contract has no Wasm spec, so the command stops with an error message. A contract ID and `--wasm` cannot be given together.
+- **Testnet proof:** `docs/EVIDENCE.md`, section "BELL002C deployed-contract check", on `bell002_broken` (1 warning) and `bell002_fixed` (0 findings), and EV-003 on a child contract with a CAP-85 external executable reference (1 warning at source line 18).
 - **Sources:**
   - Bell, Protocol 30 upgrade guide: <https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide>
   - Soroban Rust SDK v30 post: <https://stellar.org/blog/developers/soroban-rust-sdk-v30>
