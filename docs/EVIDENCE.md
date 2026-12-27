@@ -19,6 +19,7 @@ This file holds only real contract IDs, addresses and transaction hashes, pasted
 | EV-002 | BELL002 | `bell002_broken` | `deposit` with a `W` address | Fails at simulation: `HostError: Error(WasmVm, InvalidAction)`, exit 1. |
 | EV-002 | BELL002 | `bell002_broken` | `deposit` with the plain `G` address | Succeeds, exit 0. |
 | EV-002 | BELL002 | `bell002_fixed` | `deposit` with a `W` address | Succeeds. Event shows `to` as the `C` address and `to_muxed_id: 1`. `amount` returns `"100"`. |
+| EV-003 | BELL002C | `external_ref_owner` child | `bellcheck chain <child>` | Resolves `ExternalRef` from the owner to Wasm hash `903497...`, 1 warning `BELL002C` for `deposit`, at source line 18, exit 1. |
 
 BELL005 has no on-chain fixture. Its proof is the documented build error `error: soroban-sdk requires stellar-cli v30.0.0+ to build a contract` and the lockfile samples in `crates/bellcheck-core/testdata/bell005/`.
 
@@ -129,7 +130,43 @@ Offline and source options, run on 27 December 2026 against the Wasm built from 
 - `bellcheck chain --wasm fixtures/target/wasm32v1-none/release/bell002_broken.wasm --source fixtures --fail-on warn --rpc-url http://127.0.0.1:1` gives 1 warning, `BELL002C`, at `contracts/bell002_broken/src/lib.rs:18`, exit status 1. The run made no network call.
 - `bellcheck chain CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` (the testnet native Stellar Asset Contract) stops with: `contract CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC uses the built-in Stellar Asset Contract; there is no Wasm spec to check`, exit status 3.
 
-Notes: BELL003 and BELL004 were added after the first evidence run on the same day. Neither has an on-chain fixture. External executable reference resolution is implemented, but no testnet contract that uses an external reference was checked; see `docs/LIMITS.md`.
+Notes: BELL003 and BELL004 were added after the first evidence run on the same day. Neither has an on-chain fixture. External executable reference resolution was checked on testnet in EV-003.
+
+## EV-003 CAP-85 external executable reference check
+
+Run on 27 December 2026 on Stellar testnet with `./scripts/deploy-fixtures.sh`. The `external_ref_owner` fixture stores a Wasm hash in its persistent `ExecutableTag` entry, then deploys a child contract with `ContractExecutable::ExternalRef` that points at the owner and tag. `bellcheck chain` followed the reference to the Wasm hash and read the child's spec.
+
+### Fixture and transactions
+
+- Wasm hash of `fixtures/contracts/bell002_broken`: `9034971ce5d5ab0f1c7911bad18b058e6eafb3cd179efd5098689d9dcbab0bff`. The script's upload call found it already installed from EV-002 and printed `Skipping install because wasm already installed`.
+- Owner contract (`external_ref_owner`): `CDGIXOYFDFZQTU3U42IDHYOPJ6XZ37NEXMYUHY7WUNMISQIVUGF3NAJU`
+  - Wasm hash: `5696ba44897bbf44ac9513ceb630adca7180f50b13260c45b1bcdca25562a3d3`
+  - Upload transaction hash: `10e178e767c30a8c02c8334453dd99858aac65ab9e4a217e2b46359dcaca3d6a`
+  - Explorer: https://stellar.expert/explorer/testnet/tx/10e178e767c30a8c02c8334453dd99858aac65ab9e4a217e2b46359dcaca3d6a
+  - Deploy transaction hash: `8287b1728791163a240c1f12c97a5ad90045a8da51c56110bc101c10d4e73139`
+  - Explorer: https://stellar.expert/explorer/testnet/tx/8287b1728791163a240c1f12c97a5ad90045a8da51c56110bc101c10d4e73139
+- `publish` call on the owner (`tag bell002_broken`, Wasm hash `9034971ce5d5ab0f1c7911bad18b058e6eafb3cd179efd5098689d9dcbab0bff`):
+  - Transaction hash: `c7d4c10f6da05585cc08de6e85f128166f0b691e9af66cc8daf9aced93dd651d`
+  - Explorer: https://stellar.expert/explorer/testnet/tx/c7d4c10f6da05585cc08de6e85f128166f0b691e9af66cc8daf9aced93dd651d
+- `deploy` call on the owner (`tag bell002_broken`):
+  - Child contract ID returned: `CDB42ZTV7633RRNFLIAVGM5NHWXGPNSVY7TCDTTHEFEBCC23Q56ABH2C`
+  - Transaction hash: `8a43652610185c097f61f0e5f864c498551565c36a3df474930570f9cf650e63`
+  - Explorer: https://stellar.expert/explorer/testnet/tx/8a43652610185c097f61f0e5f864c498551565c36a3df474930570f9cf650e63
+- Control call on the child (`deposit --to GBCYC65LVL4O6FJG567MQB3OPIEL5AR5TONCKUB6AMDMI7A6PEK22MI6 --amount 100`):
+  - Transaction hash: `c9ed3d95a1c5c94fe277312e3347d9755903707ef9863d5ebeadca961306a563`
+  - Explorer: https://stellar.expert/explorer/testnet/tx/c9ed3d95a1c5c94fe277312e3347d9755903707ef9863d5ebeadca961306a563
+  - Result: `Success`, exit status 0. The child runs the referenced `bell002_broken` Wasm.
+
+### BELL002C check on the ExternalRef child
+
+- Command: `bellcheck chain CDB42ZTV7633RRNFLIAVGM5NHWXGPNSVY7TCDTTHEFEBCC23Q56ABH2C --source fixtures --fail-on warn`
+- Report notes:
+  - `Executable: ExternalRef from owner CDGIXOYFDFZQTU3U42IDHYOPJ6XZ37NEXMYUHY7WUNMISQIVUGF3NAJU`
+  - `Wasm hash: 9034971ce5d5ab0f1c7911bad18b058e6eafb3cd179efd5098689d9dcbab0bff`
+  - `BELL002C: read 2 function(s) from the contract spec`
+- Result: 1 warning, `BELL002C`, for `deposit` taking `to` as a plain `Address`, at `contracts/bell002_broken/src/lib.rs:18`. Exit status 1.
+- The same command without `--source` gives the same 1 warning with no file line.
+- Control check on the owner: `bellcheck chain CDGIXOYFDFZQTU3U42IDHYOPJ6XZ37NEXMYUHY7WUNMISQIVUGF3NAJU` reads 2 functions, reports `Executable: Wasm`, Wasm hash `5696ba44897bbf44ac9513ceb630adca7180f50b13260c45b1bcdca25562a3d3`, and gives 0 findings, exit status 0.
 
 ## Note for the deploy script
 

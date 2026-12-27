@@ -16,6 +16,7 @@ This directory is its own Cargo workspace. It is excluded from the root workspac
 | `bell001_fixed` | BELL001 | Stores under `to.address()` and publishes `to.id()`. | Call `record` with a `W` address succeeds. |
 | `bell002_broken` | BELL002 | `deposit(env, to: Address, amount)` takes a plain `Address`. | Call with a `W` address is rejected. Control call with a plain `G` address succeeds. |
 | `bell002_fixed` | BELL002 | `deposit(env, to: MuxedAddress, amount)` takes a `MuxedAddress`. | Call with a `W` address succeeds. |
+| `external_ref_owner` | BELL002C (CAP-85) | Stores a Wasm hash in an executable reference entry and deploys a child contract that uses it. | The child has an `ExternalRef` executable. `bellcheck chain <child>` resolves the owner's entry to the Wasm hash and reports the BELL002C warning. |
 
 `bellcheck scan fixtures/contracts/<name>` must flag each broken contract and leave each fixed one clean.
 

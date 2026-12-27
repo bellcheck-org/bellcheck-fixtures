@@ -114,6 +114,16 @@ printf 'bell002_broken contract id: %s\n' "$ID_002_BROKEN"
 printf 'bell002_fixed  contract id: %s\n' "$ID_002_FIXED"
 echo
 
+# 3b. CAP-85 external executable reference owner. It stores the bell002_broken
+# Wasm hash in an executable reference entry and deploys a child contract that
+# uses that entry as its executable.
+echo "== Deploying external reference owner and uploading bell002_broken Wasm =="
+ID_REF_OWNER=$(deploy external_ref_owner)
+REF_WASM_HASH=$(stellar contract upload --wasm "$(wasm_for bell002_broken)" --source "$IDENTITY" --network "$NETWORK")
+printf 'external_ref_owner contract id: %s\n' "$ID_REF_OWNER"
+printf 'bell002_broken wasm hash: %s\n' "$REF_WASM_HASH"
+echo
+
 W_001_BROKEN=$(w_address "$ID_001_BROKEN" "$MUX_ID")
 W_001_FIXED=$(w_address "$ID_001_FIXED" "$MUX_ID")
 W_002_BROKEN=$(w_address "$ID_002_BROKEN" "$MUX_ID")
@@ -161,5 +171,49 @@ echo "-- bell002_fixed: deposit with a W address (expected: success) --"
 run_call "$ID_002_FIXED" deposit --to "$W_002_FIXED" --amount 100
 echo "-- bell002_fixed: amount with the same W address (expected: 100) --"
 run_call "$ID_002_FIXED" amount --to "$W_002_FIXED"
+
+echo "== EV-003 CAP-85 external executable reference =="
+echo "-- external_ref_owner: publish bell002_broken Wasm under tag bell002_broken --"
+run_call "$ID_REF_OWNER" publish --tag bell002_broken --wasm_hash "$REF_WASM_HASH"
+echo "-- external_ref_owner: deploy a child contract that uses the external reference --"
+set +e
+child_output=$(stellar contract invoke --network "$NETWORK" --source "$IDENTITY" --id "$ID_REF_OWNER" -- deploy --tag bell002_broken 2>&1)
+child_status=$?
+set -e
+printf '%s\n' "$child_output"
+child_hash=$(printf '%s\n' "$child_output" | grep -Eo '[0-9a-f]{64}' | head -n 1 || true)
+if [ -n "$child_hash" ]; then
+    printf 'transaction hash: %s\n' "$child_hash"
+    printf 'explorer: https://stellar.expert/explorer/%s/tx/%s\n' "$NETWORK" "$child_hash"
+fi
+printf 'exit status: %s\n' "$child_status"
+ID_REF_CHILD=$(printf '%s\n' "$child_output" | grep -Eo 'C[A-Z2-7]{55}' | head -n 1 || true)
+if [ -z "$ID_REF_CHILD" ]; then
+    echo "error: child contract id not found in deploy output" >&2
+    exit 1
+fi
+printf 'external_ref_child contract id: %s\n\n' "$ID_REF_CHILD"
+
+echo "-- external_ref_child: control deposit with a plain G address (expected: success) --"
+run_call "$ID_REF_CHILD" deposit --to "$PLAIN_ADDRESS" --amount 100
+
+echo "-- bellcheck chain on external_ref_child (expected: BELL002C through ExternalRef) --"
+run_bellcheck_chain() {
+    if [ -n "${BELLCHECK:-}" ]; then
+        "$BELLCHECK" "$@"
+    elif command -v bellcheck >/dev/null 2>&1; then
+        bellcheck "$@"
+    elif [ -f Cargo.toml ] && grep -q 'bellcheck-cli' Cargo.toml; then
+        cargo run --quiet -p bellcheck-cli -- "$@"
+    else
+        echo "bellcheck is not installed; run: bellcheck $*"
+        return 127
+    fi
+}
+set +e
+run_bellcheck_chain chain "$ID_REF_CHILD" --source "$FIXTURES_DIR" --fail-on warn
+check_status=$?
+set -e
+printf 'exit status: %s\n\n' "$check_status"
 
 echo "Copy the contract IDs, W addresses, hashes and observed results into docs/EVIDENCE.md, with the date."

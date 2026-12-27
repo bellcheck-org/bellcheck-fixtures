@@ -5,6 +5,7 @@ members = [
     "contracts/bell001_fixed",
     "contracts/bell002_broken",
     "contracts/bell002_fixed",
+    "contracts/external_ref_owner",
 ]
 
 # Settings recommended for Soroban contracts built with `stellar contract build`.
