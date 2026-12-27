@@ -112,6 +112,46 @@ impl Vault {
   - Bell, Protocol 30 upgrade guide: <https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide>
   - Soroban Rust SDK v30 post: <https://stellar.org/blog/developers/soroban-rust-sdk-v30>
 
+### BELL003 muxed-id-assumes-account
+
+- **Severity:** warn. **Confidence:** low.
+- **Kind:** per-file rule over each function body. Test files and `#[cfg(test)]` impl blocks are skipped.
+- **What it flags:** a call to `.id()` on a value known to be a `MuxedAddress` (a parameter typed `MuxedAddress`, an alias of it, or a local bound from one, including through `clone()`).
+- **Why:** Protocol 30 "Bell" (CAP-84). Before v30 a muxed address with an id was always a muxed account (`M...`). In v30 it may also be a muxed contract (`W...`). A contract that reads `id()` must not assume the base address is an account. Use `address()` for the address that holds a balance or authorizes; keep `id()` for events and off-chain attribution.
+- **This is a review prompt, not a bug.** The message starts with "Review prompt". Reading `id()` for an event or for stored attribution data is correct and needs no change.
+- **Fix:** if the code uses the id as an account identity, use `to.address()` for the address that holds the balance or authorizes, and keep `to.id()` only in events or stored attribution data.
+
+Flagged:
+
+```rust
+#[contractimpl]
+impl Vault {
+    pub fn deposit(env: Env, to: MuxedAddress, amount: i128) {
+        // BELL003: the id alone is used as the storage key.
+        env.storage().persistent().set(&to.id().unwrap(), &amount);
+    }
+}
+```
+
+Fine (review prompt only; the id is used in an event):
+
+```rust
+#[contractimpl]
+impl Vault {
+    pub fn deposit(env: Env, to: MuxedAddress, amount: i128) {
+        let base = to.address();
+        env.storage().persistent().set(&base, &amount);
+        Deposit { to: base, to_muxed_id: to.id(), amount }.publish(&env);
+    }
+}
+```
+
+- **Not flagged:** code that only calls `to.address()`; `.id()` used directly as a struct field value (the event pattern `to_muxed_id: to.id()`); `.id()` on values that are not typed `MuxedAddress`; `.id()` in test files, test impl blocks, or helper functions that receive an `Address` or `u64`. An `.id()` passed as an argument to a helper call, such as an event helper, is flagged as a review prompt.
+- **Testnet proof:** none. BELL003 is a low-confidence review prompt on the SDK v30 migration note.
+- **Sources:**
+  - Soroban Rust SDK v30 post: <https://stellar.org/blog/developers/soroban-rust-sdk-v30>
+  - Soroban Rust SDK v30 release notes: <https://github.com/stellar/rs-soroban-sdk/releases/tag/v30.0.0>
+
 ### BELL004 custom-account-external-ref
 
 - **Severity:** warn. **Confidence:** medium.
@@ -170,23 +210,18 @@ impl CustomAccountInterface for Account {
 ### BELL002C chain-plain-address-destination
 
 - **Severity:** warn. **Confidence:** medium.
-- **Kind:** chain rule, run by `bellcheck chain <contract-id>`. Needs network access to Stellar RPC. Read-only; no keys.
+- **Kind:** chain rule, run by `bellcheck chain <contract-id>` (Stellar RPC, read-only, no keys) or `bellcheck chain --wasm <FILE>` (local Wasm, no network).
 - **What it flags:** the same function and destination name rules as BELL002, applied to the function spec read from a deployed Wasm contract. A transfer-like function with a plain `Address` destination is flagged. Strong destination names are always checked; weaker names (`from`, `user`, `account`) only when the function has no strong destination name and no `MuxedAddress` input.
 - **Why:** same as BELL002. The source code may not be public, or may differ from the deployed Wasm. The spec shows the real input names and types.
 - **Fix:** if the contract should accept muxed addresses, change the destination parameter to `MuxedAddress` in the source and redeploy. If not, no change is needed.
-- **Reads:** `getLedgerEntries` for the contract instance entry, then the contract code entry, then the `contractspecv0` custom section. Report notes show the Wasm hash and the number of functions read. The finding has no file location.
-- **Not flagged:** a `MuxedAddress` destination; functions that are not transfer-like; helpers called by the contract; Stellar Asset contracts and external executable references (the command stops with an error message).
+- **Reads:** for a deployed contract, `getLedgerEntries` for the contract instance entry, then the contract code entry, then the `contractspecv0` custom section. For an external executable reference it resolves the owner contract's persistent tag entry to the Wasm hash first. Report notes show the executable kind, the Wasm hash and the number of functions read.
+- **Source line:** pass `--source <PATH>` with the crate or workspace source. Each finding whose function and parameter name match local source gets a file and line. Without `--source`, the finding has no file location.
+- **Not flagged:** a `MuxedAddress` destination; functions that are not transfer-like; helpers called by the contract. A Stellar Asset Contract has no Wasm spec, so the command stops with an error message.
 - **Testnet proof:** `docs/EVIDENCE.md`, section "BELL002C deployed-contract check", on `bell002_broken` (1 warning) and `bell002_fixed` (0 findings).
 - **Sources:**
   - Bell, Protocol 30 upgrade guide: <https://stellar.org/blog/developers/bell-protocol-30-upgrade-guide>
   - Soroban Rust SDK v30 post: <https://stellar.org/blog/developers/soroban-rust-sdk-v30>
 
-## Deferred rules (after the POC)
+## Not built yet
 
-### BELL003 muxed-id-assumes-account
-
-- **Severity:** warn (planned). **Confidence:** low (planned). CAP-84.
-- **What it will flag:** code that reads `MuxedAddress::id()` and treats the base address as an account.
-- **Why:** In SDK 30, a muxed address with an id may be a muxed contract. Use `MuxedAddress::address()` for the address that holds a balance or authorizes.
-- **Status:** not built. A static check from names alone would be guesswork.
-- **Sources:** Soroban Rust SDK v30 release notes: <https://github.com/stellar/rs-soroban-sdk/releases/tag/v30.0.0>
+- HTML single-file report, `bellcheck.toml` config, rule documentation generation, demo video.

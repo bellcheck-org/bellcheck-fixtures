@@ -124,7 +124,12 @@ Run on 27 December 2026 against the deployed BELL002 fixtures on Stellar testnet
 - Spec: 2 functions read (`amount`, `deposit`).
 - Result: 0 findings. Exit status 0.
 
-Notes: BELL004 and BELL002C were added after the first evidence run on the same day. BELL004 has no on-chain fixture.
+Offline and source options, run on 27 December 2026 against the Wasm built from the same fixture source:
+
+- `bellcheck chain --wasm fixtures/target/wasm32v1-none/release/bell002_broken.wasm --source fixtures --fail-on warn --rpc-url http://127.0.0.1:1` gives 1 warning, `BELL002C`, at `contracts/bell002_broken/src/lib.rs:18`, exit status 1. The run made no network call.
+- `bellcheck chain CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` (the testnet native Stellar Asset Contract) stops with: `contract CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC uses the built-in Stellar Asset Contract; there is no Wasm spec to check`, exit status 3.
+
+Notes: BELL003 and BELL004 were added after the first evidence run on the same day. Neither has an on-chain fixture. External executable reference resolution is implemented, but no testnet contract that uses an external reference was checked; see `docs/LIMITS.md`.
 
 ## Note for the deploy script
 
