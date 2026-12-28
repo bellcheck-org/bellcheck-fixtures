@@ -2,6 +2,8 @@
 
 The fixture contracts and the recorded testnet evidence for [Bellcheck](https://github.com/bellcheck-org/bellcheck).
 
+Landing page and sample report: <https://bellcheck-org.github.io/bellcheck/>. Testnet evidence and contract IDs: [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
+
 Use these Soroban contracts to reproduce migration behavior and check scanner results. This repository maintains the following files.
 
 - `fixtures/`: broken and fixed contracts for BELL001 and BELL002, plus the CAP-85 external reference owner (soroban-sdk 30.0.0, separate Cargo workspace).
